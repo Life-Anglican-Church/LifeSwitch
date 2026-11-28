@@ -21,6 +21,7 @@ import android.view.Gravity;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -47,12 +48,16 @@ public final class MainActivity extends Activity {
     private static final int ACCENT = Color.rgb(255, 103, 122);
     private static final int MUTED = Color.rgb(206, 176, 184);
     private static final int WHITE = Color.rgb(250, 241, 244);
+    private static final int BORDER = Color.rgb(106, 54, 66);
+    private static final int PREVIEW_FILL = Color.rgb(23, 49, 40);
+    private static final int PROGRAM_FILL = Color.rgb(53, 28, 36);
     private static final int GREEN = Color.rgb(130, 232, 188);
 
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final ExecutorService polling = Executors.newSingleThreadExecutor();
     private final ExecutorService actions = Executors.newSingleThreadExecutor();
     private final ArrayList<Button> sources = new ArrayList<>();
+    private final ArrayList<TextView> sourceTallies = new ArrayList<>();
     private final String[] confirmedSourceNames = new String[8];
     private final String[] candidateSourceNames = new String[8];
     private LinearLayout root;
@@ -81,6 +86,7 @@ public final class MainActivity extends Activity {
         getWindow().setNavigationBarColor(BACKGROUND);
         ScrollView scroll = new ScrollView(this);
         scroll.setBackgroundColor(BACKGROUND);
+        scroll.setFillViewport(true);
         root = column();
         root.setPadding(dp(12), dp(5), dp(12), dp(8));
         scroll.setOnApplyWindowInsetsListener((v, insets) -> {
@@ -91,23 +97,42 @@ public final class MainActivity extends Activity {
         scroll.addView(root);
         setContentView(scroll);
 
+        createHeader();
+        createSwitcherTiles();
+
+        feedback = label("", 13, ACCENT);
+        feedback.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        add(root, feedback, 0);
+        update();
+    }
+
+    private void createHeader() {
         LinearLayout header = new LinearLayout(this);
         header.setGravity(Gravity.CENTER_VERTICAL);
+        header.setPadding(dp(6), dp(3), dp(6), dp(3));
+        header.setBackground(surface(PANEL, BORDER));
+
+        LinearLayout identity = new LinearLayout(this);
+        identity.setGravity(Gravity.CENTER_VERTICAL);
         ImageView wordmark = new ImageView(this);
         wordmark.setImageResource(R.drawable.lifeswitch_wordmark);
-        wordmark.setScaleType(ImageView.ScaleType.FIT_START);
+        wordmark.setScaleType(ImageView.ScaleType.FIT_CENTER);
         wordmark.setContentDescription("LifeSWITCH");
-        LinearLayout.LayoutParams wordmarkSize = new LinearLayout.LayoutParams(dp(126), dp(44));
-        wordmarkSize.rightMargin = dp(12);
-        header.addView(wordmark, wordmarkSize);
-        Button settings = button("Connection");
-        settings.setOnClickListener(v -> configure());
-        status = label("Connect to the booth service", 13, MUTED);
-        header.addView(status, new LinearLayout.LayoutParams(0, -2, 1));
-        header.addView(settings);
-        add(root, header, 5);
+        identity.addView(wordmark, new LinearLayout.LayoutParams(dp(94), dp(39)));
+        status = label("", 12, MUTED);
+        status.setPadding(dp(6), 0, dp(5), 0);
+        status.setMaxLines(2);
+        status.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        identity.addView(status, new LinearLayout.LayoutParams(0, -2, 1));
+        header.addView(identity, new LinearLayout.LayoutParams(0, -2, 1));
 
-        arm = button("Enable Live control");
+        dsk = button("Lower Thirds");
+        dsk.setOnClickListener(v -> command("dsk", fields("onAir", !state.optBoolean("dsk"))));
+        header.addView(dsk, new LinearLayout.LayoutParams(dp(112), -2));
+
+        LinearLayout actionsRow = new LinearLayout(this);
+        actionsRow.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+        arm = button("Monitor only");
         arm.setOnClickListener(v -> {
             if (armed) { dropLease(); update(); offerUpdate(); }
             else new AlertDialog.Builder(this).setTitle("Enable Live control?")
@@ -115,54 +140,99 @@ public final class MainActivity extends Activity {
                 .setNegativeButton("Cancel", null)
                 .setPositiveButton("Enable", (dialog, i) -> command("arm", new JSONObject())).show();
         });
-        LinearLayout buses = new LinearLayout(this);
-        LinearLayout preview = bus("Preview", GREEN);
-        LinearLayout program = bus("Program", ACCENT);
-        previewName = label("—", 16, WHITE);
-        programName = label("—", 16, WHITE);
-        add(preview, previewName, 3);
-        add(program, programName, 3);
+        actionsRow.addView(arm, new LinearLayout.LayoutParams(0, -2, 1));
+        Button settings = button("Connection");
+        settings.setOnClickListener(v -> configure());
+        LinearLayout.LayoutParams connectionSize = new LinearLayout.LayoutParams(0, -2, 1);
+        connectionSize.leftMargin = dp(5);
+        actionsRow.addView(settings, connectionSize);
+        LinearLayout.LayoutParams rightSize = new LinearLayout.LayoutParams(0, -2, 1);
+        actionsRow.setPadding(dp(5), 0, 0, 0);
+        identity.setPadding(0, 0, dp(5), 0);
+        header.addView(actionsRow, rightSize);
+        add(root, header, 6);
+    }
 
-        LinearLayout transitions = new LinearLayout(this);
+    private void createSwitcherTiles() {
+        LinearLayout buses = new LinearLayout(this);
+        LinearLayout preview = new LinearLayout(this);
+        preview.setBackground(surface(Color.rgb(19, 32, 27), GREEN));
+        preview.addView(busContents("Preview", GREEN, true), new LinearLayout.LayoutParams(0, -1, 1));
+
+        LinearLayout transitions = column();
+        transitions.setPadding(dp(3), dp(4), dp(4), dp(4));
         cut = button("Cut");
         auto = button("Auto");
+        cut.setBackground(surface(PREVIEW_FILL, GREEN));
+        auto.setBackground(surface(PREVIEW_FILL, GREEN));
         cut.setOnClickListener(v -> transition("cut"));
         auto.setOnClickListener(v -> transition("auto"));
-        addWeighted(transitions, cut);
-        addWeighted(transitions, auto);
-        add(preview, transitions, 0);
+        LinearLayout.LayoutParams cutSize = new LinearLayout.LayoutParams(-1, 0, 1);
+        cutSize.bottomMargin = dp(4);
+        transitions.addView(cut, cutSize);
+        transitions.addView(auto, new LinearLayout.LayoutParams(-1, 0, 1));
+        preview.addView(transitions, new LinearLayout.LayoutParams(dp(76), -1));
+
+        FrameLayout program = busContents("Program", ACCENT, false);
+        program.setBackground(surface(Color.rgb(40, 23, 28), ACCENT));
         buses.addView(preview, new LinearLayout.LayoutParams(0, -1, 1));
         LinearLayout.LayoutParams programSize = new LinearLayout.LayoutParams(0, -1, 1);
         programSize.leftMargin = dp(6);
         buses.addView(program, programSize);
-        add(root, buses, 5);
+        addTileRow(buses, 106, 2, 3);
+        add(root, label("Select Preview", 13, MUTED), 3);
 
-        add(root, label("Select Preview", 13, MUTED), 2);
         for (int rowNumber = 0; rowNumber < 2; rowNumber++) {
             LinearLayout row = new LinearLayout(this);
             for (int column = 0; column < 4; column++) {
                 int id = rowNumber * 4 + column + 1;
+                FrameLayout slot = new FrameLayout(this);
                 Button tile = button("Input " + id);
-                tile.setSingleLine(true);
+                tile.setPadding(dp(7), dp(16), dp(7), dp(3));
+                tile.setMaxLines(2);
                 tile.setEllipsize(android.text.TextUtils.TruncateAt.END);
                 tile.setOnClickListener(v -> command("preview", fields("source", id)));
-                addWeighted(row, tile);
+                slot.addView(tile, new FrameLayout.LayoutParams(-1, -1));
+                TextView number = label(String.valueOf(id), 11, WHITE);
+                number.setGravity(Gravity.CENTER);
+                number.setBackground(surface(BACKGROUND, BORDER));
+                FrameLayout.LayoutParams numberSize = new FrameLayout.LayoutParams(dp(22), dp(18), Gravity.TOP | Gravity.START);
+                numberSize.setMargins(dp(6), dp(5), 0, 0);
+                slot.addView(number, numberSize);
+                TextView tally = label("", 10, WHITE);
+                FrameLayout.LayoutParams tallySize = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.END);
+                tallySize.setMargins(0, dp(5), dp(6), 0);
+                slot.addView(tally, tallySize);
+                number.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+                tally.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+                LinearLayout.LayoutParams slotSize = new LinearLayout.LayoutParams(0, -1, 1);
+                if (column > 0) slotSize.leftMargin = dp(6);
+                row.addView(slot, slotSize);
                 sources.add(tile);
+                sourceTallies.add(tally);
             }
-            add(root, row, 4);
+            addTileRow(row, 52, 1, 6);
         }
+    }
 
-        LinearLayout footer = new LinearLayout(this);
-        addWeighted(footer, arm);
-        dsk = button("DSK 1 · Lower thirds");
-        dsk.setOnClickListener(v -> command("dsk", fields("onAir", !state.optBoolean("dsk"))));
-        addWeighted(footer, dsk);
-        add(root, footer, 3);
+    private FrameLayout busContents(String title, int color, boolean isPreview) {
+        FrameLayout panel = new FrameLayout(this);
+        panel.setPadding(dp(8), dp(5), dp(8), dp(5));
+        panel.addView(label(title, 12, color), new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.START));
+        TextView name = label("—", 19, WHITE);
+        name.setGravity(Gravity.CENTER);
+        name.setMaxLines(2);
+        name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        panel.addView(name, new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER));
+        if (isPreview) previewName = name;
+        else programName = name;
+        return panel;
+    }
 
-        feedback = label("", 13, ACCENT);
-        feedback.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-        add(root, feedback, 0);
-        update();
+    private void addTileRow(View row, int height, int weight, int bottom) {
+        LinearLayout.LayoutParams size = new LinearLayout.LayoutParams(-1, dp(height), weight);
+        size.bottomMargin = dp(bottom);
+        root.addView(row, size);
     }
 
     @Override protected void onResume() {
@@ -297,22 +367,10 @@ public final class MainActivity extends Activity {
         col.setOrientation(LinearLayout.VERTICAL);
         return col;
     }
-    private LinearLayout bus(String title, int color) {
-        LinearLayout panel = column();
-        panel.setPadding(dp(8), dp(4), dp(8), dp(4));
-        panel.setBackground(surface(PANEL, color));
-        add(panel, label(title, 12, color), 0);
-        return panel;
-    }
     private void add(LinearLayout panel, View view, int bottom) {
         LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
         params.bottomMargin = dp(bottom);
         panel.addView(view, params);
-    }
-    private void addWeighted(LinearLayout row, View view) {
-        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(0, -2, 1);
-        params.rightMargin = dp(5);
-        row.addView(view, params);
     }
     private GradientDrawable surface(int color, int border) {
         GradientDrawable bg = new GradientDrawable();
@@ -339,7 +397,7 @@ public final class MainActivity extends Activity {
         view.setTextColor(new ColorStateList(new int[][] {
             new int[] {-android.R.attr.state_enabled}, new int[] {}
         }, new int[] {MUTED, WHITE}));
-        view.setBackground(surface(PANEL, Color.rgb(106, 54, 66)));
+        view.setBackground(surface(PANEL, BORDER));
         return view;
     }
 
@@ -537,18 +595,21 @@ public final class MainActivity extends Activity {
 
     private void update() {
         setTextIfChanged(status, state == null ? (host.isEmpty() ? "Set up a booth connection" : "Switcher status unavailable")
-            : simulator ? "Simulator  •  No physical ATEM" : "ATEM connected  •  Watch the booth multiview");
+            : simulator ? "Simulator" : "ATEM connected");
         setTextIfChanged(previewName, state == null ? "—" : sourceName(state.optInt("preview")));
         setTextIfChanged(programName, state == null ? "—" : sourceName(state.optInt("program")));
         feedback.setVisibility(feedback.length() == 0 ? View.GONE : View.VISIBLE);
-        setTextIfChanged(arm, armed ? "Live control on · Turn off" : "Monitor only · Enable Live control");
+        setTextIfChanged(arm, armed ? "Live control · On" : "Monitor only");
         arm.setEnabled(armed || state != null && !sending && !awaitingReadback && !serviceBusy);
         boolean enabled = armed && state != null && !sending && !awaitingReadback && !serviceBusy;
         cut.setEnabled(enabled && !state.optBoolean("transitioning"));
         auto.setEnabled(enabled && !state.optBoolean("transitioning"));
         dsk.setEnabled(enabled);
-        setTextIfChanged(dsk, "DSK 1 · Lower thirds" + (state == null ? ""
-            : state.optBoolean("dsk") ? " · On air" : " · Off air"));
+        boolean lowerThirdsOn = state != null && state.optBoolean("dsk");
+        int lowerThirdsBorder = lowerThirdsOn ? ACCENT : BORDER;
+        tintButton(dsk, lowerThirdsOn ? PROGRAM_FILL : PANEL, lowerThirdsBorder);
+        setDescriptionIfChanged(dsk, "Lower Thirds, " + (state == null ? "status unavailable"
+            : lowerThirdsOn ? "on air" : "off air"));
         int preview = state == null ? -1 : state.optInt("preview");
         int program = state == null ? -1 : state.optInt("program");
         for (int i = 0; i < sources.size(); i++) {
@@ -556,14 +617,33 @@ public final class MainActivity extends Activity {
             Button tile = sources.get(i);
             JSONObject input = findInput(id);
             String name = confirmedSourceNames[i];
-            setTextIfChanged(tile, name == null ? "Input " + id : id + " · " + name);
-            int border = id == preview ? GREEN : id == program ? ACCENT : Color.rgb(106, 54, 66);
-            if (!Integer.valueOf(border).equals(tile.getTag())) {
-                tile.setBackground(surface(PANEL, border));
-                tile.setTag(border);
-            }
-            tile.setSelected(id == preview);
+            setTextIfChanged(tile, name == null ? "Input " + id : name);
+            boolean onPreview = id == preview;
+            boolean onProgram = id == program;
+            String tallyName = onPreview && onProgram ? "Preview / Program"
+                : onPreview ? "Preview" : onProgram ? "Program" : "";
+            int border = onProgram ? ACCENT : onPreview ? GREEN : BORDER;
+            tintButton(tile, onProgram ? PROGRAM_FILL : onPreview ? PREVIEW_FILL : PANEL, border);
+            TextView tally = sourceTallies.get(i);
+            setTextIfChanged(tally, tallyName);
+            tally.setTextColor(border);
+            setDescriptionIfChanged(tile, "Input " + id + (name == null ? "" : ", " + name)
+                + (tallyName.isEmpty() ? "" : ", " + tallyName));
+            tile.setSelected(onPreview);
             tile.setEnabled(enabled && input != null);
+        }
+    }
+
+    private void tintButton(Button view, int fill, int border) {
+        if (!Integer.valueOf(border).equals(view.getTag())) {
+            view.setBackground(surface(fill, border));
+            view.setTag(border);
+        }
+    }
+
+    private static void setDescriptionIfChanged(View view, String description) {
+        if (!description.contentEquals(view.getContentDescription() == null ? "" : view.getContentDescription())) {
+            view.setContentDescription(description);
         }
     }
 

@@ -141,7 +141,9 @@ final class AndroidUpdates implements java.io.Serializable {
     }
 
     private void verifyPackage(Context context, File partial) throws Exception {
-        int flags = Build.VERSION.SDK_INT >= 28 ? PackageManager.GET_SIGNING_CERTIFICATES : PackageManager.GET_SIGNATURES;
+        // Android 9's archive parser only collects certificates when GET_SIGNATURES is set.
+        int flags = PackageManager.GET_SIGNATURES;
+        if (Build.VERSION.SDK_INT >= 28) flags |= PackageManager.GET_SIGNING_CERTIFICATES;
         PackageManager manager = context.getPackageManager();
         PackageInfo installed = manager.getPackageInfo(context.getPackageName(), flags);
         PackageInfo archive = manager.getPackageArchiveInfo(partial.getAbsolutePath(), flags);
