@@ -154,32 +154,34 @@ public final class MainActivity extends Activity {
     }
 
     private void createSwitcherTiles() {
+        FrameLayout busArea = new FrameLayout(this);
         LinearLayout buses = new LinearLayout(this);
-        LinearLayout preview = new LinearLayout(this);
+        int transitionWidth = getResources().getConfiguration().screenHeightDp >= 500 ? 116 : 100;
+        FrameLayout preview = busContents("Preview", GREEN, true, transitionWidth / 2);
         preview.setBackground(surface(Color.rgb(19, 32, 27), GREEN));
-        preview.addView(busContents("Preview", GREEN, true), new LinearLayout.LayoutParams(0, -1, 1));
-
-        LinearLayout transitions = column();
-        transitions.setPadding(dp(3), dp(4), dp(4), dp(4));
-        cut = button("Cut");
-        auto = button("Auto");
-        cut.setBackground(surface(PREVIEW_FILL, GREEN));
-        auto.setBackground(surface(PREVIEW_FILL, GREEN));
-        cut.setOnClickListener(v -> transition("cut"));
-        auto.setOnClickListener(v -> transition("auto"));
-        LinearLayout.LayoutParams cutSize = new LinearLayout.LayoutParams(-1, 0, 1);
-        cutSize.bottomMargin = dp(4);
-        transitions.addView(cut, cutSize);
-        transitions.addView(auto, new LinearLayout.LayoutParams(-1, 0, 1));
-        preview.addView(transitions, new LinearLayout.LayoutParams(dp(76), -1));
-
-        FrameLayout program = busContents("Program", ACCENT, false);
+        FrameLayout program = busContents("Program", ACCENT, false, transitionWidth / 2);
         program.setBackground(surface(Color.rgb(40, 23, 28), ACCENT));
         buses.addView(preview, new LinearLayout.LayoutParams(0, -1, 1));
         LinearLayout.LayoutParams programSize = new LinearLayout.LayoutParams(0, -1, 1);
         programSize.leftMargin = dp(6);
         buses.addView(program, programSize);
-        addTileRow(buses, 106, 2, 3);
+        busArea.addView(buses, new FrameLayout.LayoutParams(-1, -1));
+
+        LinearLayout transitions = column();
+        cut = button("Cut");
+        auto = button("Auto");
+        cut.setBackground(surface(PROGRAM_FILL, Color.rgb(197, 140, 155)));
+        auto.setBackground(surface(PROGRAM_FILL, Color.rgb(197, 140, 155)));
+        cut.setOnClickListener(v -> transition("cut"));
+        auto.setOnClickListener(v -> transition("auto"));
+        transitions.addView(new View(this), new LinearLayout.LayoutParams(-1, 0, 1));
+        LinearLayout.LayoutParams cutSize = new LinearLayout.LayoutParams(-1, 0, 4);
+        cutSize.bottomMargin = dp(5);
+        transitions.addView(cut, cutSize);
+        transitions.addView(auto, new LinearLayout.LayoutParams(-1, 0, 4));
+        transitions.addView(new View(this), new LinearLayout.LayoutParams(-1, 0, 1));
+        busArea.addView(transitions, new FrameLayout.LayoutParams(dp(transitionWidth), -1, Gravity.CENTER_HORIZONTAL));
+        addTileRow(busArea, 106, 2, 3);
         add(root, label("Select Preview", 13, MUTED), 3);
 
         for (int rowNumber = 0; rowNumber < 2; rowNumber++) {
@@ -215,10 +217,11 @@ public final class MainActivity extends Activity {
         }
     }
 
-    private FrameLayout busContents(String title, int color, boolean isPreview) {
+    private FrameLayout busContents(String title, int color, boolean isPreview, int innerInset) {
         FrameLayout panel = new FrameLayout(this);
-        panel.setPadding(dp(8), dp(5), dp(8), dp(5));
-        panel.addView(label(title, 12, color), new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.START));
+        panel.setPadding(dp(isPreview ? 8 : innerInset), dp(5), dp(isPreview ? innerInset : 8), dp(5));
+        int titleEdge = isPreview ? Gravity.START : Gravity.END;
+        panel.addView(label(title, 12, color), new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | titleEdge));
         TextView name = label("—", 19, WHITE);
         name.setGravity(Gravity.CENTER);
         name.setMaxLines(2);
