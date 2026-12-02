@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LifeSWITCH Remote</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="remote.js" defer></script>
+</head>
+<body>
+  <main class="console">
+    <header>
+      <div class="identity">
+        <img src="wordmark.png" alt="LifeSWITCH">
+        <div id="connection-status" class="connection-status" role="status">Pair with the booth</div>
+      </div>
+      <button id="dsk" class="lower-thirds" aria-pressed="false" disabled>Lower Thirds <span id="dsk-status">Unavailable</span></button>
+      <div class="header-actions">
+        <button id="live" disabled>Monitor only</button>
+        <button id="connection">Connection</button>
+      </div>
+    </header>
+
+    <div id="message" class="message" role="status" hidden></div>
+
+    <section class="buses" aria-label="Switcher output">
+      <div class="bus preview">
+        <span class="bus-label">Preview</span>
+        <strong id="preview-name">—</strong>
+      </div>
+      <div class="bus program">
+        <span class="bus-label">Program</span>
+        <strong id="program-name">—</strong>
+      </div>
+      <div class="transitions" aria-label="Transitions">
+        <button data-action="cut" disabled>Cut</button>
+        <button data-action="auto" disabled>Auto</button>
+      </div>
+    </section>
+
+    <section class="source-panel" aria-labelledby="source-title">
+      <h1 id="source-title">Select Preview</h1>
+      <div class="sources" id="sources"></div>
+    </section>
+  </main>
+
+  <dialog id="pair-dialog">
+    <form id="pair-form">
+      <h2>Booth connection</h2>
+      <label for="host">Booth IPv4 address</label>
+      <input id="host" placeholder="192.168.1.99" spellcheck="false" required>
+      <label for="code">Pairing code</label>
+      <input id="code" type="password" spellcheck="false" placeholder="32-character code" required>
+      <p>Use the address and code from <strong>Pair a device</strong> in the booth tray.</p>
+      <p id="pair-error" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button id="cancel-pair" type="button">Cancel</button>
+        <button type="submit" class="primary">Connect</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="arm-dialog">
+    <form method="dialog">
+      <h2>Enable Live control?</h2>
+      <p>Check the physical booth multiview before switching. Preview, transitions and Lower Thirds can then change the switcher.</p>
+      <div class="dialog-actions">
+        <button value="cancel" autofocus>Cancel</button>
+        <button value="enable" class="primary">Enable</button>
+      </div>
+    </form>
+  </dialog>
+</body>
+</html>

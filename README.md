@@ -22,3 +22,16 @@ The service uses the MIT-licensed atem-connection library. LifeSWITCH changes it
 ### Publish an Android update
 
 The Android app checks `releases/android-update.json` on the public `beta-downloads` branch at startup. Publish the signed `LifeSWITCH-Android-<versionName>.apk` and update this JSON in the same commit. Set `versionCode` and `versionName` to the values in the APK manifest and `sha256` to the lowercase SHA-256 digest of the final signed APK. Increase `versionCode` and sign with the existing Android signing key so devices can update in place. The app offers **Update now** or **Later** when the published version code is higher. On approval it verifies the downloaded APK before opening Android’s install confirmation. Install the first build with the in-app updater manually to enable this flow.
+
+## Windows companion remote
+
+Install **LifeSWITCH-Remote-Setup.exe** on a Windows 10 or 11 x64 operator PC, then open **LifeSWITCH Remote** from Start. This is the operator app. **LifeSWITCH Booth** is the existing service.
+
+- On the booth PC, open **Pair a device** from the LifeSWITCH Booth tray. Enter its IPv4 address and pairing code under **Connection** on the operator PC. The desktop app uses the existing LAN API and can also pair with a booth service in Simulator mode.
+- Use the standard Windows title bar, maximize button and Windows Snap. A narrow window shows two source columns. A wider window shows four. Scroll for the remaining controls in short windows.
+- LifeSWITCH remembers its size and position for the current Windows account. Start in Monitor only and deliberately enable Live control. Only one app can hold it at a time. Switching focus between visible production apps keeps the remote armed. Minimizing, closing or locking the PC releases Live control.
+- The remote displays switcher state and source names. Use the physical multiview during operation. Video capture is separate.
+
+### Build the Windows remote
+
+Download Electron 45.5.0 for Windows x64 from the official Electron release and verify its published SHA-256. Set `LIFESWITCH_ELECTRON_ZIP` to the archive and run `windows/remote/package.sh` with NSIS, Python with Pillow, and unzip installed. The per-user installer bundles Electron and can be installed without administrator privileges.
